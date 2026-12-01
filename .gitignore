@@ -1,0 +1,21 @@
+# Dépendances
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Clés secrètes
+.env
+.env.local
+
+# Fichiers du système
+.DS_Store
+Thumbs.db
+
+# Logs
+npm-debug.*
+*.log
+
+expo-env.d.ts
