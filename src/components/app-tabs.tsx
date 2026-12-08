@@ -27,6 +27,16 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="details">
+  <NativeTabs.Trigger.Label>
+    Détails
+  </NativeTabs.Trigger.Label>
+
+  <NativeTabs.Trigger.Icon
+    sf="chart.bar"
+    drawable="ic_menu_info_details"
+  />
+</NativeTabs.Trigger>
     </NativeTabs>
   );
 }
