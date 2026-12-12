@@ -1,4 +1,14 @@
-import { StyleSheet, Text, View, ScrollView } from "react-native";
+import { StyleSheet, Text, View, ScrollView, FlatList} from "react-native";
+const PREVISIONS = [
+  { id: "1", heure: "Maintenant", icone: "☁️", temperature: 18 },
+  { id: "2", heure: "15:00", icone: "🌤️", temperature: 19 },
+  { id: "3", heure: "16:00", icone: "☀️", temperature: 20 },
+  { id: "4", heure: "17:00", icone: "🌤️", temperature: 18 },
+  { id: "5", heure: "18:00", icone: "🌥️", temperature: 16 },
+  { id: "6", heure: "19:00", icone: "🌙", temperature: 15 },
+  { id: "7", heure: "20:00", icone: "🌙", temperature: 14 },
+  { id: "8", heure: "21:00", icone: "☁️", temperature: 13 },
+];
 
 export default function Details() {
   return (
@@ -90,6 +100,33 @@ export default function Details() {
         </View>
 
       </View>
+            <View style={styles.section}>
+        <Text style={styles.titreSection}>
+          Prévisions horaires
+        </Text>
+
+        <FlatList
+          data={PREVISIONS}
+          horizontal={true}
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <View style={styles.carteHoraire}>
+              <Text style={styles.heure}>
+                {item.heure}
+              </Text>
+
+              <Text style={styles.icone}>
+                {item.icone}
+              </Text>
+
+              <Text style={styles.valeur}>
+                {item.temperature}°C
+              </Text>
+            </View>
+          )}
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -100,6 +137,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 20,
     paddingTop: 60,
+    paddingBottom: 40,
   },
   titre: {
     fontSize: 24,
@@ -198,5 +236,20 @@ const styles = StyleSheet.create({
   soleil: {
     alignItems: "center",
     flex: 1,
+  },
+    carteHoraire: {
+    backgroundColor: "#E5EEFC",
+    borderRadius: 12,
+    padding: 12,
+    marginRight: 10,
+    width: 90,
+    alignItems: "center",
+    gap: 8,
+  },
+
+  heure: {
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "bold",
   },
 });
