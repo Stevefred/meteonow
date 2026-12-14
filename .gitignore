@@ -1,0 +1,22 @@
+
+# Fichiers générés par Expo
+expo-env.d.ts
+.expo/
+dist/
+web-build/
+
+# Dépendances
+node_modules/
+
+# Variables d'environnement et clés secrètes
+.env
+.env.*
+!.env.example
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+# Fichiers de logs
+npm-debug.*
+*.log
