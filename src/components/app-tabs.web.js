@@ -9,108 +9,136 @@ import {
 import {
   Pressable,
   StyleSheet,
-  View,
+  Text
 } from 'react-native';
 
-import {
-  MaxContentWidth,
-  Spacing,
-} from '@/constants/theme';
-
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
-
+// Navigation commune MeteoNow
 export default function AppTabs() {
   return (
     <Tabs>
+
+      {/* Affiche la page sélectionnée */}
       <TabSlot style={{ flex: 1 }} />
 
-      <TabList asChild>
-        <CustomTabList>
+      {/* Barre de navigation en bas */}
+      <TabList style={styles.barreNavigation}>
 
-          <TabTrigger name="home" href="/" asChild>
-            <TabButton>Accueil</TabButton>
-          </TabTrigger>
+        {/* Accueil - Steve */}
+        <TabTrigger name="accueil" href="/" asChild>
+          <TabButton icone="⌂">
+            Accueil
+          </TabButton>
+        </TabTrigger>
 
-          <TabTrigger name="details" href="/details" asChild>
-            <TabButton>Détails</TabButton>
-          </TabTrigger>
+        {/* Détails - Obiang-Ndong */}
+        <TabTrigger name="details" href="/details" asChild>
+          <TabButton icone="▥">
+            Détails
+          </TabButton>
+        </TabTrigger>
 
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explorer</TabButton>
-          </TabTrigger>
+        {/* Conseils IA - Abde */}
+        <TabTrigger name="conseils" href="/conseils" asChild>
+          <TabButton icone="✦">
+            Conseils IA
+          </TabButton>
+        </TabTrigger>
 
-        </CustomTabList>
       </TabList>
+
     </Tabs>
   );
 }
 
-export function TabButton({ children, isFocused, ...props }) {
+// Composant réutilisable pour les boutons du menu
+export function TabButton({
+  children,
+  icone,
+  isFocused,
+  ...props
+}) {
   return (
     <Pressable
       {...props}
-      style={({ pressed }) => pressed ? styles.pressed : undefined}
+      style={({ pressed }) => [
+        styles.bouton,
+        isFocused && styles.boutonActif,
+        pressed && styles.boutonAppuye,
+      ]}
     >
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}
+      <Text
+        style={[
+          styles.icone,
+          isFocused && styles.texteActif,
+        ]}
       >
-        <ThemedText
-          type="smallBold"
-          themeColor={isFocused ? 'text' : 'textSecondary'}
-        >
-          {children}
-        </ThemedText>
-      </ThemedView>
+        {icone}
+      </Text>
+
+      <Text
+        style={[
+          styles.texteBouton,
+          isFocused && styles.texteActif,
+        ]}
+      >
+        {children}
+      </Text>
+
     </Pressable>
   );
 }
 
-export function CustomTabList(props) {
-  return (
-    <View {...props} style={[styles.tabListContainer, props.style]}>
-      <ThemedView
-        type="backgroundElement"
-        style={styles.innerContainer}
-      >
-        {props.children}
-      </ThemedView>
-    </View>
-  );
-}
-
+// Styles de la navigation
 const styles = StyleSheet.create({
-  tabListContainer: {
-    position: 'absolute',
-    bottom: 0,
-    width: '100%',
-    padding: Spacing.three,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
-    zIndex: 10,
-  },
 
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.five,
+  barreNavigation: {
+    width: '96%',
+    maxWidth: 700,
+    alignSelf: 'center',
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-around',
-    flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#D5E4F8',
   },
 
-  pressed: {
+  bouton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 16,
+  },
+
+  boutonActif: {
+    backgroundColor: '#D8E9FF',
+  },
+
+  boutonAppuye: {
     opacity: 0.7,
   },
 
-  tabButtonView: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+  icone: {
+    fontSize: 23,
+    color: '#7890AE',
+    marginBottom: 3,
   },
+
+  texteBouton: {
+    fontSize: 12,
+    color: '#7890AE',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+
+  texteActif: {
+    color: '#174A8B',
+    fontWeight: 'bold',
+  },
+
 });
