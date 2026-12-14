@@ -1,7 +1,9 @@
 
 import { useEffect, useState } from 'react';
+
 import {
   FlatList,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +13,7 @@ import {
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Ville affichée au premier lancement
+// Ville de départ
 const VILLE_DEFAUT = {
   nom: 'Toulon',
   pays: 'France',
@@ -19,9 +21,11 @@ const VILLE_DEFAUT = {
   longitude: 5.93,
 };
 
+// Clés pour enregistrer les villes
 const CLE_FAVORI = 'meteonow_favori';
+const CLE_VILLE_ACTIVE = 'meteonow_ville_active';
 
-// Construire l'adresse de l'API météo
+// Construire l'URL de l'API selon la ville
 function creerAPI(latitude, longitude) {
   return (
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
@@ -31,14 +35,20 @@ function creerAPI(latitude, longitude) {
   );
 }
 
-// Associer une icône à chaque condition météo
+// Transformer les codes météo en icônes
 function infosCiel(code, nuit = false) {
   if (code === 0) {
-    return { icone: nuit ? '🌙' : '☀️', texte: 'Ciel dégagé' };
+    return {
+      icone: nuit ? '🌙' : '☀️',
+      texte: 'Ciel dégagé',
+    };
   }
 
   if (code === 1 || code === 2) {
-    return { icone: '🌤️', texte: 'Peu nuageux' };
+    return {
+      icone: nuit ? '☁️' : '🌤️',
+      texte: 'Peu nuageux',
+    };
   }
 
   if (code === 3) {
@@ -68,63 +78,86 @@ function infosCiel(code, nuit = false) {
   return { icone: '🌥️', texte: 'Météo variable' };
 }
 
+// Vérifier les coordonnées d'une ville
+function villeValide(ville) {
+  return (
+    ville &&
+    typeof ville.nom === 'string' &&
+    typeof ville.latitude === 'number' &&
+    typeof ville.longitude === 'number'
+  );
+}
+
 // PAGE D'ACCUEIL
 export default function HomeScreen() {
 
-  // Ville choisie
+  // Ville sélectionnée
   const [ville, setVille] = useState(VILLE_DEFAUT);
 
-  // Données météo
+  // Données météorologiques
   const [meteo, setMeteo] = useState(null);
   const [previsions, setPrevisions] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
 
-  // Recherche
+  // Recherche de ville
   const [recherche, setRecherche] = useState('');
   const [resultats, setResultats] = useState([]);
   const [message, setMessage] = useState('');
   const [rechercheEnCours, setRechercheEnCours] = useState(false);
 
-  // Favori
+  // Favori et initialisation
   const [favori, setFavori] = useState(null);
   const [pret, setPret] = useState(false);
 
-  // Lire le favori lors de l'ouverture
+  // 1. Lire les villes enregistrées à l'ouverture
   useEffect(() => {
     let actif = true;
 
-    async function chargerFavori() {
+    async function chargerVilles() {
       try {
-        const texte = await AsyncStorage.getItem(CLE_FAVORI);
+        const valeurs = await Promise.all([
+          AsyncStorage.getItem(CLE_VILLE_ACTIVE),
+          AsyncStorage.getItem(CLE_FAVORI),
+        ]);
 
-        if (texte) {
-          const sauvegarde = JSON.parse(texte);
+        const villeEnregistree = valeurs[0]
+          ? JSON.parse(valeurs[0])
+          : null;
 
-          if (
-            actif &&
-            typeof sauvegarde.latitude === 'number' &&
-            typeof sauvegarde.longitude === 'number'
-          ) {
-            setFavori(sauvegarde);
-            setVille(sauvegarde);
-          }
+        const favoriEnregistre = valeurs[1]
+          ? JSON.parse(valeurs[1])
+          : null;
+
+        if (!actif) return;
+
+        if (villeValide(favoriEnregistre)) {
+          setFavori(favoriEnregistre);
         }
+
+        if (villeValide(villeEnregistree)) {
+          setVille(villeEnregistree);
+        } else if (villeValide(favoriEnregistre)) {
+          setVille(favoriEnregistre);
+        }
+
       } catch (e) {
-        console.log('Erreur favori :', e);
+        console.log('Erreur lecture des villes :', e);
       } finally {
-        if (actif) setPret(true);
+        if (actif) {
+          setPret(true);
+        }
       }
     }
 
-    chargerFavori();
+    chargerVilles();
 
     return () => {
       actif = false;
     };
   }, []);
 
-  // Charger les données météo
+  // 2. Charger la météo de la ville sélectionnée
   useEffect(() => {
     if (!pret) return;
 
@@ -142,7 +175,7 @@ export default function HomeScreen() {
         );
 
         if (!reponse.ok) {
-          throw new Error('Erreur API');
+          throw new Error('Erreur API météo');
         }
 
         const data = await reponse.json();
@@ -151,6 +184,7 @@ export default function HomeScreen() {
           throw new Error('Données météo manquantes');
         }
 
+        // Construire les prévisions sur 5 jours
         const jours = data.daily.time.map((date, i) => ({
           date: date,
           code: data.daily.weather_code[i],
@@ -166,11 +200,16 @@ export default function HomeScreen() {
         }
 
       } catch (e) {
-        console.log(e);
-        if (actif) setErreur('Météo indisponible.');
+        console.log('Erreur météo :', e);
+
+        if (actif) {
+          setErreur('Météo indisponible.');
+        }
 
       } finally {
-        if (actif) setChargement(false);
+        if (actif) {
+          setChargement(false);
+        }
       }
     }
 
@@ -182,7 +221,7 @@ export default function HomeScreen() {
 
   }, [pret, ville.latitude, ville.longitude]);
 
-  // Rechercher une ville
+  // 3. Rechercher une nouvelle ville
   async function chercherVille() {
     const texte = recherche.trim();
 
@@ -190,6 +229,8 @@ export default function HomeScreen() {
       setMessage('Entre au moins deux lettres.');
       return;
     }
+
+    Keyboard.dismiss();
 
     setRechercheEnCours(true);
     setResultats([]);
@@ -216,7 +257,7 @@ export default function HomeScreen() {
       }
 
     } catch (e) {
-      console.log(e);
+      console.log('Erreur recherche :', e);
       setMessage('Recherche indisponible.');
 
     } finally {
@@ -224,21 +265,34 @@ export default function HomeScreen() {
     }
   }
 
-  // Choisir une ville dans les résultats
-  function choisirVille(resultat) {
-    setVille({
+  // 4. Sélectionner la ville dans les résultats
+  async function choisirVille(resultat) {
+    const nouvelleVille = {
       nom: resultat.name,
       pays: resultat.country || '',
       latitude: resultat.latitude,
       longitude: resultat.longitude,
-    });
+    };
 
+    setVille(nouvelleVille);
     setRecherche('');
     setResultats([]);
     setMessage('');
+
+    Keyboard.dismiss();
+
+    // Sauvegarder la ville pour les autres pages
+    try {
+      await AsyncStorage.setItem(
+        CLE_VILLE_ACTIVE,
+        JSON.stringify(nouvelleVille)
+      );
+    } catch (e) {
+      console.log('Erreur sauvegarde ville :', e);
+    }
   }
 
-  // Ajouter ou retirer une ville favorite
+  // 5. Ajouter ou retirer la ville favorite
   async function changerFavori() {
     const dejaFavori =
       favori &&
@@ -254,20 +308,25 @@ export default function HomeScreen() {
           CLE_FAVORI,
           JSON.stringify(ville)
         );
+
         setFavori(ville);
       }
+
     } catch (e) {
-      console.log(e);
+      console.log('Erreur favori :', e);
       setMessage('Impossible de sauvegarder le favori.');
     }
   }
 
+  // Informations actuelles du ciel
   const ciel = meteo
     ? infosCiel(meteo.weather_code, meteo.is_day === 0)
     : null;
 
+  // Prévisions du jour
   const aujourdHui = previsions[0];
 
+  // Vérifier si la ville est favorite
   const estFavori =
     favori &&
     favori.latitude === ville.latitude &&
@@ -281,26 +340,88 @@ export default function HomeScreen() {
         data={previsions}
         keyExtractor={(item) => item.date}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets={true}
         contentContainerStyle={styles.contenu}
 
         ListHeaderComponent={
           <View style={styles.entete}>
 
-            <Text style={styles.titre}>MeteoNow</Text>
+            {/* Titre */}
+            <Text style={styles.titre}>
+              MeteoNow
+            </Text>
 
+            {/* Ville et favori */}
             <View style={styles.ligneVille}>
+
               <Text style={styles.ville}>
-                📍 {ville.nom}{ville.pays ? `, ${ville.pays}` : ''}
+                📍 {ville.nom}
+                {ville.pays ? `, ${ville.pays}` : ''}
               </Text>
 
-              <Pressable onPress={changerFavori}>
+              <Pressable
+                onPress={changerFavori}
+                accessibilityLabel="Enregistrer comme favori"
+              >
                 <Text style={styles.etoile}>
                   {estFavori ? '★' : '☆'}
                 </Text>
               </Pressable>
+
             </View>
 
+            {/* RECHERCHE SOUS LA VILLE */}
+            <View style={styles.zoneRecherche}>
+
+              <TextInput
+                style={styles.champ}
+                placeholder="Rechercher une ville..."
+                placeholderTextColor="#7790B2"
+                value={recherche}
+                onChangeText={setRecherche}
+                onSubmitEditing={chercherVille}
+                returnKeyType="search"
+                autoCorrect={false}
+              />
+
+              <Pressable
+                style={styles.bouton}
+                onPress={chercherVille}
+                disabled={rechercheEnCours}
+              >
+                <Text style={styles.texteBouton}>
+                  {rechercheEnCours ? '...' : 'OK'}
+                </Text>
+              </Pressable>
+
+            </View>
+
+            {/* Messages de recherche */}
+            {message !== '' && (
+              <Text style={styles.message}>
+                {message}
+              </Text>
+            )}
+
+            {/* Résultats de recherche */}
+            {resultats.map((r) => (
+              <Pressable
+                key={String(r.id)}
+                style={styles.resultat}
+                onPress={() => choisirVille(r)}
+              >
+                <Text style={styles.resultatTexte}>
+                  📍 {r.name}
+                  {r.admin1 ? ` — ${r.admin1}` : ''}
+                  {r.country ? `, ${r.country}` : ''}
+                </Text>
+              </Pressable>
+            ))}
+
+            {/* Icône et température */}
             <View style={styles.ligneCiel}>
+
               <Text style={styles.iconeCiel}>
                 {ciel ? ciel.icone : '🌤️'}
               </Text>
@@ -310,14 +431,17 @@ export default function HomeScreen() {
                   ? `${Math.round(meteo.temperature_2m)}°C`
                   : chargement ? '...' : '--°C'}
               </Text>
+
             </View>
 
+            {/* Description météo */}
             <Text style={styles.description}>
               {meteo
                 ? `${ciel.texte} · Ressenti ${Math.round(meteo.apparent_temperature)}°C`
                 : erreur || 'Chargement de la météo...'}
             </Text>
 
+            {/* Températures maximale et minimale */}
             {aujourdHui && (
               <Text style={styles.maximum}>
                 ↑ {Math.round(aujourdHui.max)}°C
@@ -326,10 +450,14 @@ export default function HomeScreen() {
               </Text>
             )}
 
+            {/* Informations météo */}
             <View style={styles.grille}>
 
               <View style={styles.carte}>
-                <Text style={styles.labelCarte}>💧 Pluie max.</Text>
+                <Text style={styles.labelCarte}>
+                  💧 Pluie max.
+                </Text>
+
                 <Text style={styles.valeurCarte}>
                   {aujourdHui && aujourdHui.pluie != null
                     ? `${aujourdHui.pluie}%`
@@ -338,21 +466,34 @@ export default function HomeScreen() {
               </View>
 
               <View style={styles.carte}>
-                <Text style={styles.labelCarte}>💨 Vent</Text>
+                <Text style={styles.labelCarte}>
+                  💨 Vent
+                </Text>
+
                 <Text style={styles.valeurCarte}>
-                  {meteo ? `${meteo.wind_speed_10m} km/h` : '--'}
+                  {meteo
+                    ? `${meteo.wind_speed_10m} km/h`
+                    : '--'}
                 </Text>
               </View>
 
               <View style={styles.carte}>
-                <Text style={styles.labelCarte}>💧 Humidité</Text>
+                <Text style={styles.labelCarte}>
+                  💧 Humidité
+                </Text>
+
                 <Text style={styles.valeurCarte}>
-                  {meteo ? `${meteo.relative_humidity_2m}%` : '--'}
+                  {meteo
+                    ? `${meteo.relative_humidity_2m}%`
+                    : '--'}
                 </Text>
               </View>
 
               <View style={styles.carte}>
-                <Text style={styles.labelCarte}>🌅 Lever</Text>
+                <Text style={styles.labelCarte}>
+                  🌅 Lever
+                </Text>
+
                 <Text style={styles.valeurCarte}>
                   {aujourdHui?.lever
                     ? aujourdHui.lever.split('T')[1].slice(0, 5)
@@ -369,6 +510,7 @@ export default function HomeScreen() {
           </View>
         }
 
+        // Affichage de chaque journée
         renderItem={({ item }) => (
           <View style={styles.ligneJour}>
 
@@ -382,7 +524,8 @@ export default function HomeScreen() {
             </Text>
 
             <Text style={styles.tempJour}>
-              {Math.round(item.max)}° / {Math.round(item.min)}°
+              {Math.round(item.max)}° /
+              {' '}{Math.round(item.min)}°
             </Text>
 
           </View>
@@ -395,52 +538,9 @@ export default function HomeScreen() {
         }
 
         ListFooterComponent={
-          <View style={styles.bas}>
-
-            <View style={styles.zoneRecherche}>
-              <TextInput
-                style={styles.champ}
-                placeholder="Rechercher une ville..."
-                placeholderTextColor="#7790B2"
-                value={recherche}
-                onChangeText={setRecherche}
-                onSubmitEditing={chercherVille}
-                returnKeyType="search"
-              />
-
-              <Pressable
-                style={styles.bouton}
-                onPress={chercherVille}
-                disabled={rechercheEnCours}
-              >
-                <Text style={styles.texteBouton}>
-                  {rechercheEnCours ? '...' : 'OK'}
-                </Text>
-              </Pressable>
-            </View>
-
-            {message !== '' && (
-              <Text style={styles.message}>{message}</Text>
-            )}
-
-            {resultats.map((r) => (
-              <Pressable
-                key={String(r.id)}
-                style={styles.resultat}
-                onPress={() => choisirVille(r)}
-              >
-                <Text style={styles.resultatTexte}>
-                  {r.name} — {r.admin1 ? `${r.admin1}, ` : ''}
-                  {r.country}
-                </Text>
-              </Pressable>
-            ))}
-
-            <Text style={styles.mention}>
-              Données météo : Open-Meteo
-            </Text>
-
-          </View>
+          <Text style={styles.mention}>
+            Données météorologiques : Open-Meteo
+          </Text>
         }
       />
 
@@ -459,7 +559,7 @@ const styles = StyleSheet.create({
   contenu: {
     paddingHorizontal: 16,
     paddingTop: 40,
-    paddingBottom: 35,
+    paddingBottom: 100,
   },
 
   entete: {
@@ -493,6 +593,55 @@ const styles = StyleSheet.create({
   etoile: {
     fontSize: 30,
     color: '#D39C1B',
+  },
+
+  zoneRecherche: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 18,
+    width: '100%',
+  },
+
+  champ: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    color: '#174A8B',
+    fontSize: 16,
+  },
+
+  bouton: {
+    backgroundColor: '#174A8B',
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    justifyContent: 'center',
+  },
+
+  texteBouton: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+
+  message: {
+    color: '#B04848',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+
+  resultat: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 13,
+    marginTop: 6,
+  },
+
+  resultatTexte: {
+    color: '#174A8B',
+    fontSize: 15,
   },
 
   ligneCiel: {
@@ -531,6 +680,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
     marginTop: 24,
+    justifyContent: 'space-between',
   },
 
   carte: {
@@ -588,55 +738,6 @@ const styles = StyleSheet.create({
   tempJour: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#174A8B',
-  },
-
-  bas: {
-    width: '100%',
-    maxWidth: 450,
-    alignSelf: 'center',
-  },
-
-  zoneRecherche: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 20,
-  },
-
-  champ: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
-    color: '#174A8B',
-  },
-
-  bouton: {
-    backgroundColor: '#174A8B',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-
-  texteBouton: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-
-  message: {
-    color: '#B04848',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-
-  resultat: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 6,
-  },
-
-  resultatTexte: {
     color: '#174A8B',
   },
 

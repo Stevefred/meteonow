@@ -1,97 +1,51 @@
-const URL_API = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const MODELE = "gemini-3.5-flash-lite";
 
-const INSTRUCTION =
-  "Tu es un conseiller vestimentaire. A partir de la meteo fournie, tu proposes une tenue adaptee. " +
-  "Reponds en francais avec des phrases courtes et concretes. " +
-  "Le champ haut decrit ce qu'il faut porter sur le torse, le champ bas ce qu'il faut porter sur les jambes. " +
-  "Le champ accessoires liste les accessoires utiles selon la meteo, par exemple parapluie, lunettes de soleil, casquette, echarpe, gants ou bonnet. " +
-  "Si aucun accessoire n'est utile, reponds : Aucun accessoire necessaire. " +
-  "La personne porte toujours des baskets, ne parle pas des chaussures.";
+// Service de conseils IA
+// L'adresse du serveur est publique.
+// La clé Gemini doit rester uniquement sur le serveur.
 
-const SCHEMA = {
-  type: "object",
-  properties: {
-    haut: { type: "string" },
-    bas: { type: "string" },
-    accessoires: { type: "string" },
-  },
-  required: ["haut", "bas", "accessoires"],
-};
+const URL_SERVICE =
+  process.env.EXPO_PUBLIC_CONSEILS_API_URL;
 
-function construirePrompt(meteo) {
-  return (
-    "Ville : " +
-    meteo.ville +
-    "\n" +
-    "Temperature : " +
-    meteo.temperature +
-    " degres\n" +
-    "Temperature ressentie : " +
-    meteo.ressenti +
-    " degres\n" +
-    "Probabilite de pluie : " +
-    meteo.pluie +
-    " %\n" +
-    "Vent : " +
-    meteo.vent +
-    " km/h\n" +
-    "Rafales : " +
-    meteo.rafales +
-    " km/h\n" +
-    "Ciel : " +
-    meteo.ciel +
-    "\n" +
-    "Propose une tenue pour sortir aujourd'hui."
-  );
-}
-
+// Envoyer les données météo au serveur de conseils
 export async function demanderConseils(meteo) {
-  const cle = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
-  if (!cle) {
-    throw new Error("CLE_ABSENTE");
+  if (!URL_SERVICE) {
+    throw new Error('IA_NON_CONFIGUREE');
   }
 
-  const reponse = await fetch(URL_API, {
-    method: "POST",
+  const reponse = await fetch(URL_SERVICE, {
+    method: 'POST',
+
     headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": cle,
+      'Content-Type': 'application/json',
     },
+
     body: JSON.stringify({
-      model: MODELE,
-      input: construirePrompt(meteo),
-      system_instruction: INSTRUCTION,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: SCHEMA,
-      },
+      meteo: meteo,
     }),
   });
 
   if (!reponse.ok) {
-    throw new Error("ERREUR_API");
+    throw new Error('IA_INDISPONIBLE');
   }
 
   const data = await reponse.json();
 
-  const etape = (data.steps || []).find((e) => e.type === "model_output");
-  if (!etape) {
-    throw new Error("ERREUR_API");
+  // Vérifier que les trois champs sont présents
+  if (
+    typeof data.haut !== 'string' ||
+    typeof data.bas !== 'string' ||
+    typeof data.accessoires !== 'string' ||
+    !data.haut.trim() ||
+    !data.bas.trim() ||
+    !data.accessoires.trim()
+  ) {
+    throw new Error('REPONSE_IA_INVALIDE');
   }
 
-  const bloc = (etape.content || []).find((c) => c.type === "text");
-  if (!bloc) {
-    throw new Error("ERREUR_API");
-  }
-
-  const conseils = JSON.parse(bloc.text);
-
-  if (!conseils.haut || !conseils.bas || !conseils.accessoires) {
-    throw new Error("ERREUR_API");
-  }
-
-  return conseils;
+  return {
+    haut: data.haut,
+    bas: data.bas,
+    accessoires: data.accessoires,
+  };
 }
